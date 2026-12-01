@@ -18,8 +18,8 @@ import kiwi.ingenuity.netbeans.plugin.aicoder.process.server.McpServerRegistry;
  *
  * <p>
  * <b>Why generation is NOT done in {@link #registerHooks}.</b> That method is invoked by {@code McpServerRegistry}'s
- * supervisor only when this session is the FIRST of {@link AiTypeEnum#PI} to register — exactly right for Claude's
- * single shared {@code settings.json} hook, wrong for a file that must exist per-session. Generation instead happens
+ * supervisor only when this session is the FIRST of {@link AiTypeEnum#PI} to register — right for state shared by a
+ * whole AI type, wrong for a file that must exist per-session. Generation instead happens
  * lazily, memoized, on the first call to {@link #getExtensionFilePath()} — which {@code PiAiProcessManager} only calls
  * after {@code McpServerRegistry.register(this)} has already completed successfully, guaranteeing the shared hook
  * server is up and {@code McpServerRegistry.endpointUrlFor(PI)} is non-null (it would often still be null if generation

@@ -1,8 +1,8 @@
 package kiwi.ingenuity.netbeans.plugin.aicoder.ai.impl;
 
 /**
- * JSON object key names written into the AI CLI hook/MCP config files by the
- * registrar implementations ({@code ~/.claude/settings.json} and
+ * JSON object key names written into the AI CLI hook/MCP configuration (the
+ * per-process settings handed to the Claude CLI at launch, and
  * {@code ~/.grok/hooks/*.json}). These strings are an external contract read by
  * the Claude and Grok CLIs — the values must never change.
  */

@@ -29,6 +29,7 @@ import kiwi.ingenuity.netbeans.plugin.aicoder.ai.debuglog.DebugDirectionEnum;
 import kiwi.ingenuity.netbeans.plugin.aicoder.ai.events.StatusEvent;
 import kiwi.ingenuity.netbeans.plugin.aicoder.ai.events.StatusEventTypeEnum;
 import kiwi.ingenuity.netbeans.plugin.aicoder.ai.events.TurnCompleteEvent;
+import kiwi.ingenuity.netbeans.plugin.aicoder.ai.impl.McpConfigKeyEnum;
 import kiwi.ingenuity.netbeans.plugin.aicoder.ai.impl.claude.events.ClaudeSessionInfoEvent;
 import kiwi.ingenuity.netbeans.plugin.aicoder.ai.impl.claude.session.ClaudeAiSession;
 import kiwi.ingenuity.netbeans.plugin.aicoder.ai.impl.claude.session.ClaudePersistentSession;
@@ -55,6 +56,7 @@ public class ClaudeAiProcessManager extends AiProcessManager {
     private static final String MCP_CONFIG_SERVERS_KEY = "mcpServers";
     private static final String MCP_CONFIG_URL_KEY = "url";
     private static final String MCP_CONFIG_FILE_NAME = "mcp-config.json";
+    private static final String LAUNCH_SETTINGS_FILE_NAME = "launch-settings.json";
     static final String MCP_UNAVAILABLE_NOTICE = StatusMessageUtil.formatMcpToolsUnavailable("Claude");
     private static final int MAX_STDERR_LINES = 100;
     /**
@@ -433,8 +435,70 @@ public class ClaudeAiProcessManager extends AiProcessManager {
     }
 
     /**
-     * Removes only this process's generated MCP configuration, retaining the per-session directory and its other
-     * persisted state (history, memory and credentials).
+     * The URL this process's PreToolUse hook posts to, or null when the shared server is not running. Overridable so
+     * tests need not stand up the shared server.
+     */
+    protected String hookEndpointUrl() {
+        return McpServerRegistry.hookUrl();
+    }
+
+    /**
+     * The settings handed to this one Claude process through {@code --settings}: its memory directory and its
+     * PreToolUse HTTP hook, either of which may be absent. Null when there is nothing to hand over.
+     *
+     * <p>
+     * The hook is given here, per process, and never written to the user's shared {@code ~/.claude/settings.json}: a
+     * hook in that file fires for every Claude session on the machine, including ones this plugin never started. The
+     * matcher stays the catch-all {@code *}; {@code McpHookServer} decides per tool.
+     */
+    static String launchSettingsJson(Path memoryDir, String hookUrl) {
+        JsonObject settings = new JsonObject();
+        if (memoryDir != null) {
+            settings.addProperty(ClaudeJsonKeyEnum.AUTO_MEMORY_DIRECTORY.key(), memoryDir.toString());
+        }
+        if (hookUrl != null) {
+            JsonObject httpHook = new JsonObject();
+            httpHook.addProperty(McpConfigKeyEnum.TYPE.key(), "http");
+            httpHook.addProperty(McpConfigKeyEnum.URL.key(), hookUrl);
+            JsonArray innerHooks = new JsonArray();
+            innerHooks.add(httpHook);
+            JsonObject entry = new JsonObject();
+            entry.addProperty(McpConfigKeyEnum.MATCHER.key(), "*");
+            entry.add(McpConfigKeyEnum.HOOKS.key(), innerHooks);
+            JsonArray preToolUse = new JsonArray();
+            preToolUse.add(entry);
+            JsonObject hooks = new JsonObject();
+            hooks.add(McpConfigKeyEnum.PRE_TOOL_USE.key(), preToolUse);
+            settings.add(McpConfigKeyEnum.HOOKS.key(), hooks);
+        }
+        return settings.size() == 0 ? null : GSON.toJson(settings);
+    }
+
+    /**
+     * The value for {@code --settings}: the absolute path of a file holding the settings, rewritten on every launch,
+     * or the JSON inline when there is no session config dir or the file cannot be written. A file for the same
+     * reasons as {@link #mcpConfigArgument(String, Path)}: embedded double quotes do not survive every host's
+     * command-line quoting, and a mangled value here would silently drop the hook.
+     */
+    static String launchSettingsValue(String json, Path configDir) {
+        if (configDir == null) {
+            return json;
+        }
+        try {
+            Files.createDirectories(configDir);
+            Path file = configDir.resolve(LAUNCH_SETTINGS_FILE_NAME).toAbsolutePath();
+            Files.writeString(file, json, StandardCharsets.UTF_8);
+            return file.toString();
+        }
+        catch (IOException e) {
+            LOG.log(Level.WARNING, "Could not write the launch settings file; passing it inline: {0}", e.getMessage());
+            return json;
+        }
+    }
+
+    /**
+     * Removes only this process's generated launch files (its MCP configuration and its settings), retaining the
+     * per-session directory and its other persisted state (history, memory and credentials).
      */
     private void deleteSessionMcpConfigFile() {
         if (sessionConfigDir == null) {
@@ -445,6 +509,12 @@ public class ClaudeAiProcessManager extends AiProcessManager {
         }
         catch (IOException e) {
             LOG.log(Level.FINE, "Could not remove the session MCP config file", e);
+        }
+        try {
+            Files.deleteIfExists(sessionConfigDir.resolve(LAUNCH_SETTINGS_FILE_NAME));
+        }
+        catch (IOException e) {
+            LOG.log(Level.FINE, "Could not remove the session launch settings file", e);
         }
     }
 
@@ -493,18 +563,26 @@ public class ClaudeAiProcessManager extends AiProcessManager {
                 args.add(d.getPath());
             }
         }
+        Path memoryDir = null;
         if (configDir != null) {
-            Path memoryDir = configDir.resolve("memory");
+            Path dir = configDir.resolve("memory");
             try {
-                Files.createDirectories(memoryDir);
-                JsonObject settings = new JsonObject();
-                settings.addProperty(ClaudeJsonKeyEnum.AUTO_MEMORY_DIRECTORY.key(), memoryDir.toString());
-                args.add("--settings");
-                args.add(GSON.toJson(settings));
+                Files.createDirectories(dir);
+                memoryDir = dir;
             }
             catch (IOException e) {
                 LOG.log(Level.WARNING, "Could not create memory directory: {0}", e.getMessage());
             }
+        }
+        String hookUrl = hookEndpointUrl();
+        if (hookUrl == null) {
+            LOG.log(Level.WARNING, "No hook endpoint available (MCP server not running?); launching Claude without "
+                    + "the plugin's PreToolUse hook");
+        }
+        String launchSettings = launchSettingsJson(memoryDir, hookUrl);
+        if (launchSettings != null) {
+            args.add("--settings");
+            args.add(launchSettingsValue(launchSettings, configDir));
         }
         return ClaudeExecutableLocator.buildHostCommand(executablePath, args.toArray(String[]::new));
     }

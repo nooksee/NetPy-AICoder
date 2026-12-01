@@ -213,6 +213,19 @@ public final class McpServerRegistry {
     }
 
     /**
+     * The URL a Claude PreToolUse hook posts to, {@code {base}/}, or null when the shared server is not running.
+     * Single source of truth for the hook route, as {@link #endpointUrlFor(AiTypeEnum)} is for the MCP route. The
+     * Claude backend hands it to each process it launches; it is never written into a shared settings file.
+     */
+    public static String hookUrl() {
+        McpHookServer s = sharedServer;
+        if (s == null || s.isStopped()) {
+            return null;
+        }
+        return s.getBaseUrl() + "/";
+    }
+
+    /**
      * The session-addressed MCP endpoint URL, {@code {base}/mcp/{key}/{routingId}}, or null when the shared server is
      * not running or the type or routing id is missing. The server answers {@code tools/list} for this URL from that
      * session's own tool set.
@@ -358,7 +371,7 @@ public final class McpServerRegistry {
         }
 
         // First session of this AI type installs its hooks and clears any legacy global endpoint. Hooks
-        // are per-type (Claude writes a PreToolUse diff hook, Copilot is a no-op).
+        // are per-type (a no-op for Claude, whose PreToolUse hook travels with each process, and for Copilot).
         // These are ~5 s subprocess calls, now on the supervisor thread — accepted.
         if (typeCount(type) == 1) {
             boolean ok;
