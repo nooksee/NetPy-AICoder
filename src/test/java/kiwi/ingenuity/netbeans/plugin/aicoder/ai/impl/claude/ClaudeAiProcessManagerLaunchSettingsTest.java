@@ -37,6 +37,13 @@ class ClaudeAiProcessManagerLaunchSettingsTest {
     @TempDir
     Path tempDir;
 
+    // Every launch in this class runs with user.home redirected here, and after every test the user's shared Claude
+    // settings must still be absent: the hook travels with the process, so no launch path, resume or stop may write it.
+    @TempDir
+    Path tempHome;
+
+    private String originalUserHome;
+
     private final List<Object> events = new CopyOnWriteArrayList<>();
     private TestManager manager;
     private File workDir;
@@ -72,6 +79,8 @@ class ClaudeAiProcessManagerLaunchSettingsTest {
 
     @BeforeEach
     void setup() throws IOException {
+        originalUserHome = System.getProperty("user.home");
+        System.setProperty("user.home", tempHome.toString());
         manager = new TestManager(events);
         manager.setupForTest();
         workDir = Files.createDirectory(tempDir.resolve("work")).toFile();
@@ -79,7 +88,14 @@ class ClaudeAiProcessManagerLaunchSettingsTest {
 
     @AfterEach
     void teardown() {
-        manager.stop();
+        try {
+            manager.stop();
+            assertFalse(Files.exists(tempHome.resolve(".claude").resolve("settings.json")),
+                        "no launch, resume or stop may write the user's shared Claude settings");
+        }
+        finally {
+            System.setProperty("user.home", originalUserHome);
+        }
     }
 
     /**
