@@ -8,7 +8,7 @@ A session is one chat tab: one backend, one model, one working project, its own 
 
 ## What a session holds
 
-A session definition is saved under `~/.netbeans/.aicoder` in your home folder: name, description, backend and its settings, generic settings, project and timestamps. Opening a saved session restores its chat history and working directory where they are still valid.
+A session definition is saved under `~/.netbeans/.aicoder` in your home folder (or in the folder an IDE names with the system property `aicoder.store.dir`; NetPy names `~/.netpy/.aicoder`): name, description, backend and its settings, generic settings, project and timestamps. Opening a saved session restores its chat history and working directory where they are still valid.
 
 A backend may also keep per-session files under `~/.ai-coder/<backend key>/<sessionId>/` (`%APPDATA%\AI Coder` instead of `~/.ai-coder` on Windows). Examples are the [backend debug log](SETTINGS.md#general-and-session-settings) and, for OpenAI Compatible, the saved model context and memory notes ([its files](ai/openai_compatible/README.md#files)).
 

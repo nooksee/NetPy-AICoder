@@ -70,19 +70,21 @@ public class SessionPersistenceManager {
         sessionSecretsDeleter = deleter == null ? SessionSecrets::deleteAllAsync : deleter;
     }
 
+    /** The system property that names the sessions folder outright. NetPy sets it to {@code ~/.netpy/.aicoder}. */
+    public static final String STORE_DIR_PROPERTY = "aicoder.store.dir";
+
     /**
-     * The folder for sessions, templates and their locks: {@code .aicoder} in the root of the IDE's user folders,
-     * which the launcher passes as the system property {@code netbeans.default_userdir_root} ({@code ~/.netbeans}
-     * for a stock NetBeans on Linux, so the folder is where it always was; {@code ~/.netpy} for NetPy). Without that
-     * property, as in plain test runs, {@code ~/.netbeans/.aicoder}.
+     * The folder for sessions, templates and their locks: the folder the system property {@link #STORE_DIR_PROPERTY}
+     * names, when an IDE sets it (NetPy does, so it writes nothing under {@code ~/.netbeans}); otherwise
+     * {@code ~/.netbeans/.aicoder}, where it has always been, on every system.
      */
     public static Path defaultBaseDir() {
-        return baseDirFor(System.getProperty("netbeans.default_userdir_root"), System.getProperty("user.home"));
+        return baseDirFor(System.getProperty(STORE_DIR_PROPERTY), System.getProperty("user.home"));
     }
 
-    static Path baseDirFor(String userdirRoot, String userHome) {
-        return userdirRoot != null && !userdirRoot.isBlank()
-               ? Path.of(userdirRoot, ".aicoder")
+    static Path baseDirFor(String configured, String userHome) {
+        return configured != null && !configured.isBlank()
+               ? Path.of(configured)
                : Path.of(userHome, ".netbeans", ".aicoder");
     }
 

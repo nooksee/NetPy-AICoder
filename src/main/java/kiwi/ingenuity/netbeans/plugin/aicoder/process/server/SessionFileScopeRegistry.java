@@ -35,7 +35,8 @@ import org.netbeans.api.project.ui.OpenProjects;
  * memory, logs, and {@code tool_results} spool. EXEMPTED from restrict-to-project via {@link #isOwnSessionConfigFile}:
  * a session may freely read and write here with any tool, the same as a project file.</li>
  * <li>{@code SessionPersistenceManager.defaultBaseDir()/{sessionId}/} ({@code
- * ~/.netbeans/.aicoder/{sessionId}/}) — the session's serialized conversation, {@code history.json} and
+ * ~/.netbeans/.aicoder/{sessionId}/}, or under the folder that aicoder.store.dir names; see
+ * SessionPersistenceManager#defaultBaseDir) — the session's serialized conversation, {@code history.json} and
  * {@code context.json}. The OPPOSITE treatment via {@link #isSessionPersistenceDirFile}: VETOED entirely, for every
  * session and every tool, for read as well as write — this is audit trail data, not working data any session gets to
  * manage, its own included.</li>

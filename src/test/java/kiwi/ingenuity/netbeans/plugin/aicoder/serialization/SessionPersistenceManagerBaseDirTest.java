@@ -6,26 +6,25 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * The sessions folder follows the IDE's user folder root, so an IDE with a root of its own (NetPy: ~/.netpy)
- * writes nothing under ~/.netbeans, and a stock NetBeans (root ~/.netbeans) keeps the folder it always had.
+ * The sessions folder is ~/.netbeans/.aicoder on every system unless an IDE names another one with the system
+ * property aicoder.store.dir (NetPy names ~/.netpy/.aicoder, so it writes nothing under ~/.netbeans).
  */
 class SessionPersistenceManagerBaseDirTest {
 
     @Test
-    void aStockNetBeansKeepsItsFolder() {
-        assertEquals(Path.of("/home/u/.netbeans/.aicoder"),
-                     SessionPersistenceManager.baseDirFor("/home/u/.netbeans", "/home/u"));
-    }
-
-    @Test
-    void anIdeWithItsOwnRootKeepsItsSessionsThere() {
-        assertEquals(Path.of("/home/u/.netpy/.aicoder"),
-                     SessionPersistenceManager.baseDirFor("/home/u/.netpy", "/home/u"));
-    }
-
-    @Test
-    void withoutTheLauncherPropertyItIsTheStockFolder() {
+    void withoutThePropertyItIsTheFolderItAlwaysWas() {
         assertEquals(Path.of("/home/u/.netbeans/.aicoder"), SessionPersistenceManager.baseDirFor(null, "/home/u"));
         assertEquals(Path.of("/home/u/.netbeans/.aicoder"), SessionPersistenceManager.baseDirFor(" ", "/home/u"));
+    }
+
+    @Test
+    void anIdeThatNamesAFolderKeepsItsSessionsThere() {
+        assertEquals(Path.of("/home/u/.netpy/.aicoder"),
+                     SessionPersistenceManager.baseDirFor("/home/u/.netpy/.aicoder", "/home/u"));
+    }
+
+    @Test
+    void thePropertyNameIsStable() {
+        assertEquals("aicoder.store.dir", SessionPersistenceManager.STORE_DIR_PROPERTY);
     }
 }
