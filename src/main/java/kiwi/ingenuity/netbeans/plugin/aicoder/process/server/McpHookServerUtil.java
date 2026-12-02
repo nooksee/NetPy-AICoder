@@ -539,6 +539,14 @@ public final class McpHookServerUtil {
         return "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\"}}";
     }
 
+    /**
+     * No permission decision at all: Claude goes on as if no hook had answered, under the session's own permission
+     * mode. The answer for a session this server does not know.
+     */
+    public static String hookNoDecision() {
+        return "{}";
+    }
+
     public static String hookDefer() {
         return "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"defer\"}}";
     }

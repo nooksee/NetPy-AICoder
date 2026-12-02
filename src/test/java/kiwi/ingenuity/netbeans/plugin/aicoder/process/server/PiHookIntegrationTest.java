@@ -32,6 +32,7 @@ import kiwi.ingenuity.netbeans.plugin.aicoder.process.session.AbstractAiSession;
 import kiwi.ingenuity.netbeans.plugin.aicoder.process.tools.mcp.McpToolInterface;
 import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -153,11 +154,12 @@ class PiHookIntegrationTest {
     }
 
     @Test
-    void unregisteredSessionId_newlyMatchedToolAllowsRatherThanDeferring() throws Exception {
+    void unregisteredSessionId_newlyMatchedToolGetsNoDecision() throws Exception {
+        // No decision, never "allow": Claude then applies its own permission mode, and pi's steering query, which
+        // blocks only on "deny", lets its native tool proceed as before.
         JsonObject response = postHook(toolHookBody(sessionId, "Read"));
 
-        JsonObject output = response.getAsJsonObject(ClaudeHookKeyEnum.HOOK_SPECIFIC_OUTPUT.key());
-        assertEquals("allow", output.get(ClaudeHookKeyEnum.PERMISSION_DECISION.key()).getAsString());
+        assertNull(response.get(ClaudeHookKeyEnum.HOOK_SPECIFIC_OUTPUT.key()), "an unknown session gets no decision");
     }
 
     @Test
@@ -184,9 +186,8 @@ class PiHookIntegrationTest {
         String wrongSessionId = UUID.randomUUID().toString();
         JsonObject response = postHook(toolHookBody(wrongSessionId, "Read"));
 
-        JsonObject output = response.getAsJsonObject(ClaudeHookKeyEnum.HOOK_SPECIFIC_OUTPUT.key());
-        assertEquals("allow", output.get(ClaudeHookKeyEnum.PERMISSION_DECISION.key()).getAsString(),
-                     "a wrong session ID must not inherit the registered session's steering policy");
+        assertNull(response.get(ClaudeHookKeyEnum.HOOK_SPECIFIC_OUTPUT.key()),
+                   "a wrong session ID must not inherit the registered session's steering policy: it gets no decision");
         assertTrue(listener.events.isEmpty());
     }
 

@@ -518,6 +518,14 @@ public class McpHookServer {
         }
     }
 
+    /**
+     * The answer for a hook call whose session_id this server does not know: a native write is deferred; any other
+     * tool gets no decision at all, never "allow".
+     */
+    static String unknownSessionReply(boolean nativeWrite) {
+        return nativeWrite ? McpHookServerUtil.hookDefer() : McpHookServerUtil.hookNoDecision();
+    }
+
     private void handleRequest(HttpExchange ex, JsonObject req) throws IOException {
         // Claude's hook vocabulary, not ours. ClaudeHookKeyEnum exists so these
         // cannot be mistaken for McpToolPropertyEnum's camelCase equivalents —
@@ -551,16 +559,15 @@ public class McpHookServer {
         if (session == null) {
             // Do not fall back to another active session — that would route edits to
             // the wrong session context in a multi-session environment. Defer writes so
-            // they cannot be injected into a different session; newly matched tools have
-            // never been gated, so this server has no opinion on them.
+            // they cannot be injected into a different session. For any other tool this
+            // server has no opinion, and says so by giving no decision: an "allow" here
+            // would override the permission mode of a Claude process this IDE did not start.
             LOG.log(Level.WARNING, "Hook: session_id {0} not in registry, {1}",
-                    new Object[]{sessionId, nativeWrite ? "deferring write" : "allowing tool"});
+                    new Object[]{sessionId, nativeWrite ? "deferring write" : "no decision"});
             if (!nativeWrite) {
                 McpHookServerUtil.logToolUse(null, toolName, input);
             }
-            McpHookServerUtil.sendJson(ex, 200, nativeWrite
-                                                ? McpHookServerUtil.hookDefer()
-                                                : McpHookServerUtil.hookAllow());
+            McpHookServerUtil.sendJson(ex, 200, unknownSessionReply(nativeWrite));
             return;
         }
 
