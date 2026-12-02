@@ -70,8 +70,20 @@ public class SessionPersistenceManager {
         sessionSecretsDeleter = deleter == null ? SessionSecrets::deleteAllAsync : deleter;
     }
 
+    /**
+     * The folder for sessions, templates and their locks: {@code .aicoder} in the root of the IDE's user folders,
+     * which the launcher passes as the system property {@code netbeans.default_userdir_root} ({@code ~/.netbeans}
+     * for a stock NetBeans on Linux, so the folder is where it always was; {@code ~/.netpy} for NetPy). Without that
+     * property, as in plain test runs, {@code ~/.netbeans/.aicoder}.
+     */
     public static Path defaultBaseDir() {
-        return Path.of(System.getProperty("user.home"), ".netbeans", ".aicoder");
+        return baseDirFor(System.getProperty("netbeans.default_userdir_root"), System.getProperty("user.home"));
+    }
+
+    static Path baseDirFor(String userdirRoot, String userHome) {
+        return userdirRoot != null && !userdirRoot.isBlank()
+               ? Path.of(userdirRoot, ".aicoder")
+               : Path.of(userHome, ".netbeans", ".aicoder");
     }
 
     private static void deleteRecursively(Path root) throws IOException {
